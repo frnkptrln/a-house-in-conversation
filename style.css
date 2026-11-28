@@ -31,6 +31,38 @@ a { font: inherit; }
 
 button { -webkit-tap-highlight-color: transparent; }
 
+.foyer-return {
+  position: fixed;
+  z-index: 21;
+  top: max(.25rem, env(safe-area-inset-top));
+  left: max(.5rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  color: var(--dim);
+  font: .74rem/1.2 var(--sans);
+  letter-spacing: .055em;
+}
+
+.foyer-return a {
+  display: grid;
+  grid-auto-flow: column;
+  align-items: center;
+  gap: .35rem;
+  min-height: 2.75rem;
+  padding: 0 .55rem;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.foyer-return a:hover,
+.foyer-return a:focus-visible { color: var(--ink); }
+
+.foyer-return a:focus-visible {
+  outline: 1px solid var(--cyan);
+  outline-offset: -2px;
+}
+
 #threshold {
   position: relative;
   min-height: 100svh;
