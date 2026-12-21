@@ -130,26 +130,30 @@ function readVisits() {
   }
 }
 
-const visits = readVisits();
-rooms.forEach(room => {
-  if (visits[room.dataset.room]) room.classList.add("visited");
-});
+// Browser Back can bring the threshold back exactly as it was before the
+// visit. Read the house again, including traces which may now be gone.
+let visits;
+function refreshTraces() {
+  visits = readVisits();
+  let count = 0;
+  for (const room of rooms) {
+    if (room.classList.toggle("visited", Boolean(visits[room.dataset.room]))) count++;
+  }
 
-const visitedCount = rooms.filter(room => room.classList.contains("visited")).length;
-if (visitedCount === 1) houseStatus.textContent = "One room has left a trace.";
-if (visitedCount > 1) houseStatus.textContent = `${visitedCount} rooms have left traces.`;
+  let status = "Eight rooms are open.";
+  if (count === 1) status = "One room has left a trace.";
+  if (count > 1) status = `${count} rooms have left traces.`;
 
-const seedAltered = readSeed().some((degree, index) => degree !== agedSeed()[index]);
-if (seedAltered) houseStatus.textContent += " The seed has been altered.";
-else if (seedDriftSteps() > 0) houseStatus.textContent += " Time has moved the seed.";
+  const aged = agedSeed();
+  if (readSeed().some((degree, index) => degree !== aged[index])) status += " The seed has been altered.";
+  else if (seedDriftSteps() > 0) status += " Time has moved the seed.";
 
-// A house that can only be entered is not a house. Once every room has left a
-// trace, the threshold has another gesture to offer.
-const houseComplete = visitedCount === rooms.length;
-if (houseComplete) {
-  leaveControl.hidden = false;
-  houseStatus.textContent += " Every room has been entered; the house can be left.";
+  leaveControl.hidden = count !== rooms.length;
+  if (!leaveControl.hidden) status += " Every room has been entered; the house can be left.";
+  houseStatus.textContent = status;
 }
+
+refreshTraces();
 
 // How near each room stands. The five rooms that hold a piece are close and
 // move with the pointer; the three that have no duration lie further back and
@@ -867,6 +871,7 @@ addEventListener("pointerout", event => {
 addEventListener("pageshow", event => {
   pointer.visible = false;
   if (event.persisted && threshold.dataset.state === "leaving") {
+    refreshTraces();
     threshold.dataset.state = "house";
   }
   resize();
