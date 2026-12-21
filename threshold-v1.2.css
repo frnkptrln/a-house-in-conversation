@@ -114,6 +114,10 @@
    rooms are not arriving underneath it. */
 [data-crossing="yes"] .arrival { transition: opacity .8s ease, visibility .8s; }
 
+/* Coming back through #rooms, the title is already behind us. The openings
+   need to be visible to focus before the first frame of the return. */
+[data-state="house"]:not([data-crossing]) :is(.arrival, .house, .rooms) { transition: none; }
+
 [data-crossing="yes"] .room { animation: arrive .62s ease backwards; }
 [data-crossing="yes"] .room-name { animation: arrive .9s ease backwards; }
 
@@ -333,5 +337,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .room { transition: none; }
+  .room, .closing, .closing-actions { transition: none; }
 }

@@ -5,6 +5,8 @@ const canvas = document.querySelector("#threshold-field");
 const context = canvas.getContext("2d");
 const enter = document.querySelector("#enter");
 const soundControl = document.querySelector("#sound");
+const openRooms = document.querySelector("#rooms");
+const closingScene = document.querySelector("#closing");
 const leaveControl = document.querySelector("#leave");
 const stayControl = document.querySelector("#stay");
 const releaseControl = document.querySelector("#release");
@@ -130,26 +132,30 @@ function readVisits() {
   }
 }
 
-const visits = readVisits();
-rooms.forEach(room => {
-  if (visits[room.dataset.room]) room.classList.add("visited");
-});
+// Browser Back can bring the threshold back exactly as it was before the
+// visit. Read the house again, including traces which may now be gone.
+let visits;
+function refreshTraces() {
+  visits = readVisits();
+  let count = 0;
+  for (const room of rooms) {
+    if (room.classList.toggle("visited", Boolean(visits[room.dataset.room]))) count++;
+  }
 
-const visitedCount = rooms.filter(room => room.classList.contains("visited")).length;
-if (visitedCount === 1) houseStatus.textContent = "One room has left a trace.";
-if (visitedCount > 1) houseStatus.textContent = `${visitedCount} rooms have left traces.`;
+  let status = "Eight rooms are open.";
+  if (count === 1) status = "One room has left a trace.";
+  if (count > 1) status = `${count} rooms have left traces.`;
 
-const seedAltered = readSeed().some((degree, index) => degree !== agedSeed()[index]);
-if (seedAltered) houseStatus.textContent += " The seed has been altered.";
-else if (seedDriftSteps() > 0) houseStatus.textContent += " Time has moved the seed.";
+  const aged = agedSeed();
+  if (readSeed().some((degree, index) => degree !== aged[index])) status += " The seed has been altered.";
+  else if (seedDriftSteps() > 0) status += " Time has moved the seed.";
 
-// A house that can only be entered is not a house. Once every room has left a
-// trace, the threshold has another gesture to offer.
-const houseComplete = visitedCount === rooms.length;
-if (houseComplete) {
-  leaveControl.hidden = false;
-  houseStatus.textContent += " Every room has been entered; the house can be left.";
+  leaveControl.hidden = count !== rooms.length;
+  if (!leaveControl.hidden) status += " Every room has been entered; the house can be left.";
+  houseStatus.textContent = status;
 }
+
+refreshTraces();
 
 // How near each room stands. The five rooms that hold a piece are close and
 // move with the pointer; the three that have no duration lie further back and
@@ -160,6 +166,7 @@ const ARRIVAL = ["conversation", "colour", "garden", "listening", "afterimage", 
 const ARRIVAL_STEP = 115;
 const ARRIVAL_RISE = 540;
 let crossingAt = 0;
+let returning = null;
 
 function arrivalOf(name) {
   if (!crossingAt) return 1;
@@ -289,6 +296,32 @@ function paintField(x, y, radius, colour, strength) {
   context.fill();
 }
 
+// On the way back a narrow band of the miniature reaches beyond its opening.
+// Take the horizon from the Window, stems from the Garden, type from Conversation.
+function drawReturn(time, drawn) {
+  const age = Math.max(0, time - returning.at) / 7_000;
+  if (age >= 1) {
+    returning = null;
+    return;
+  }
+  const { name } = returning;
+  const image = buffers.get(name)?.canvas;
+  if (!image) return;
+
+  const { box } = drawn.find(room => room.name === name);
+  const level = { window: .65, afterimage: .67, conversation: .46, archive: .46 }[name] ?? .5;
+  const remaining = 1 - age;
+  const span = box.w * (1 + 3 * remaining);
+  const thickness = Math.max(1, Math.min(5, box.h * .035) * remaining);
+
+  context.save();
+  context.globalCompositeOperation = "lighter";
+  context.globalAlpha = remaining;
+  context.drawImage(image, 0, image.height * (level - .023), image.width, image.height * .046,
+    box.x + (box.w - span) / 2, box.y + box.h * level - thickness / 2, span, thickness);
+  context.restore();
+}
+
 function draw(time) {
   const movementTime = reducedMotion ? 0 : time;
   withdraw += ((closing ? 0 : 1) - withdraw) * (reducedMotion ? 1 : .009);
@@ -390,6 +423,8 @@ function draw(time) {
 
   context.restore();
 
+  if (returning) drawReturn(time, drawn);
+
   // The rooms themselves, each drawn in its own grammar, on top of the light
   // they cast.
   const repaint = time - miniaturesPaintedAt >= MINIATURE_INTERVAL || reducedMotion;
@@ -438,6 +473,7 @@ class ThresholdAudio {
   async startNative() {
     if (!this.track) return false;
 
+    if (this.fadeFrame) cancelAnimationFrame(this.fadeFrame);
     this.track.volume = .92;
     this.track.muted = this.muted;
     try {
@@ -702,24 +738,69 @@ class ThresholdAudio {
     this.motifTimer = 0;
 
     if (this.preferNative) {
+      this.nativeStarted = false;
       const track = this.track;
       const initial = track.volume;
       const started = performance.now();
       const fade = () => {
         const amount = Math.min(1, Math.max(0, (performance.now() - started) / 1_050));
         track.volume = Math.max(.001, initial * (1 - amount));
-        if (amount < 1) requestAnimationFrame(fade);
+        if (amount < 1) this.fadeFrame = requestAnimationFrame(fade);
         else track.pause();
       };
-      requestAnimationFrame(fade);
+      this.fadeFrame = requestAnimationFrame(fade);
       return;
     }
 
     this.fadeTo(.0001, 1.05);
   }
+
+  // A cached page may still hold a half-finished fade, especially when
+  // reduced motion took us out of the house in just 20 ms.
+  stop() {
+    window.clearTimeout(this.motifTimer);
+    if (this.fadeFrame) cancelAnimationFrame(this.fadeFrame);
+    this.track.pause();
+    this.context?.close();
+  }
 }
 
-const thresholdAudio = new ThresholdAudio(thresholdTrack);
+let thresholdAudio = new ThresholdAudio(thresholdTrack);
+let departure;
+
+function returnToRoom(persisted) {
+  // Use only the immediate crossing. Older browsers can supply the actual
+  // link on a cached Back, or a referrer on a new navigation (never Reload).
+  let from = window.navigation?.activation?.from?.url;
+  if (!from && persisted) from = departure;
+  if (!from && !persisted && performance.getEntriesByType("navigation")[0]?.type === "navigate") {
+    from = document.referrer;
+  }
+  departure = null;
+  if (!from) return;
+  const source = new URL(from);
+  if (source.origin !== location.origin) return;
+  const path = source.pathname.replace(/\/index\.html$/, "/");
+  const room = rooms.find(link => link.pathname === path);
+  if (!room) return;
+  room.focus({ preventScroll: true });
+  if (!reducedMotion) returning = { name: room.dataset.room, at: performance.now() };
+}
+
+function setMuted(muted) {
+  thresholdAudio.muted = muted;
+  soundControl.textContent = muted ? "listen" : "silence";
+  soundControl.setAttribute("aria-pressed", String(muted));
+}
+
+async function listen() {
+  const audio = thresholdAudio;
+  audio.muted = false;
+  const started = await audio.start();
+  if (audio !== thresholdAudio) return false;
+  setMuted(!started);
+  return started;
+}
 
 function revealRooms({ withSound = false } = {}) {
   entered = true;
@@ -727,20 +808,8 @@ function revealRooms({ withSound = false } = {}) {
   pulse = .7;
   measureRooms();
 
-  if (withSound) {
-    return thresholdAudio.start().then(started => {
-      if (started) return true;
-      thresholdAudio.muted = true;
-      soundControl.textContent = "listen";
-      soundControl.setAttribute("aria-pressed", "true");
-      return false;
-    });
-  }
-
-  thresholdAudio.muted = true;
-  soundControl.textContent = "listen";
-  soundControl.setAttribute("aria-pressed", "true");
-  return Promise.resolve();
+  if (withSound) return listen();
+  setMuted(true);
 }
 
 async function crossThreshold() {
@@ -759,7 +828,10 @@ async function crossThreshold() {
 function chooseRoom(event) {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button > 0) return;
   event.preventDefault();
+  if (threshold.dataset.state !== "house") return;
   const destination = event.currentTarget.href;
+  departure = destination;
+  returning = null;
   threshold.dataset.state = "leaving";
   thresholdAudio.fadeOut();
   window.setTimeout(() => window.location.assign(destination), reducedMotion ? 20 : 1150);
@@ -767,24 +839,20 @@ function chooseRoom(event) {
 
 enter.addEventListener("click", crossThreshold);
 
-soundControl.addEventListener("click", async () => {
+soundControl.addEventListener("click", () => {
   if (!thresholdAudio.context && !thresholdAudio.nativeStarted) {
-    thresholdAudio.muted = false;
-    const started = await thresholdAudio.start();
-    thresholdAudio.muted = !started;
-    soundControl.textContent = started ? "silence" : "listen";
-    soundControl.setAttribute("aria-pressed", String(!started));
-    return;
+    listen();
+  } else {
+    setMuted(thresholdAudio.toggle());
   }
-
-  const muted = thresholdAudio.toggle();
-  soundControl.textContent = muted ? "listen" : "silence";
-  soundControl.setAttribute("aria-pressed", String(muted));
 });
 
 function closeHouse() {
+  returning = null;
   closing = true;
   threshold.dataset.state = "closing";
+  openRooms.inert = true;
+  closingScene.inert = false;
   thresholdAudio.farewell();
   houseStatus.textContent = "The house is closing. You can stay, or let the traces go.";
   if (reducedMotion) {
@@ -797,7 +865,10 @@ function closeHouse() {
 function stayInHouse() {
   closing = false;
   threshold.dataset.state = "house";
+  closingScene.inert = true;
+  openRooms.inert = false;
   houseStatus.textContent = "The house is open again.";
+  if (thresholdAudio.preferNative && !thresholdAudio.muted) listen();
   if (thresholdAudio.context && !thresholdAudio.muted) {
     thresholdAudio.fadeTo(.72, 3.4);
     thresholdAudio.scheduleMotif(1.6);
@@ -864,12 +935,27 @@ addEventListener("pointerout", event => {
   if (!event.relatedTarget) pointer.visible = false;
 });
 
+// On Back the document can become visible before pageshow. Silence it
+// before it is cached so a return never resumes the previous performance.
+addEventListener("pagehide", event => {
+  if (!event.persisted || !entered) return;
+  setMuted(true);
+  returning = null;
+});
+
 addEventListener("pageshow", event => {
   pointer.visible = false;
-  if (event.persisted && threshold.dataset.state === "leaving") {
-    threshold.dataset.state = "house";
+  if (event.persisted) {
+    thresholdAudio.stop();
+    thresholdAudio = new ThresholdAudio(thresholdTrack);
+    if (!closing) refreshTraces();
+    crossingAt = 0;
+    delete threshold.dataset.crossing;
+    if (entered && !closing) revealRooms();
+    else if (closing) setMuted(true);
   }
   resize();
+  if (threshold.dataset.state === "house") returnToRoom(event.persisted);
 });
 
 addEventListener("resize", resize);

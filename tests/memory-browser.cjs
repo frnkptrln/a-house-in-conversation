@@ -109,6 +109,65 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
       });
     }
 
+    const seven = { conversation: 1, garden: 2, colour: 3, listening: 4, afterimage: 5, window: 6, archive: 7 };
+    await check('/#rooms', { 'house-room-visits': JSON.stringify(seven) }, async page => {
+      await page.waitForLoadState('load');
+      assert.equal(await page.locator('.room:focus').count(), 0);
+      assert.equal(await page.locator('.room.visited').count(), 7);
+      assert.equal(await page.locator('#leave').isHidden(), true);
+
+      // Playwright disables the back/forward cache. A 204 keeps the departing
+      // document alive so we can replay the browser's restore notification.
+      await page.route('**/rooms/machine/', route => route.fulfill({ status: 204 }));
+      async function restore(raw, notes) {
+        await Promise.all([page.waitForResponse('**/rooms/machine/'), page.locator('.room-machine').click()]);
+        assert.equal(await page.locator('#threshold').getAttribute('data-state'), 'leaving');
+        await page.evaluate(({ raw, notes }) => {
+          dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+          localStorage.setItem('house-room-visits', raw);
+          localStorage.setItem('house-seed', notes);
+          dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        }, { raw, notes });
+        assert.equal(await page.locator('#threshold').getAttribute('data-state'), 'house');
+        assert.equal(await page.locator('#sound').getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.evaluate(() => localStorage.getItem('house-room-visits')), raw);
+        assert.equal(await page.evaluate(() => localStorage.getItem('house-seed')), notes);
+      }
+
+      await restore(JSON.stringify({ ...seven, machine: 8 }, null, 2), '[1, 3, 5, 7]');
+      assert.equal(await page.locator('.room.visited').count(), 8);
+      assert.equal(await page.locator('#leave').isVisible(), true);
+      assert.match(await page.locator('#house-status').textContent(), /^8 rooms.*seed has been altered.*can be left/);
+      await page.locator('#leave').click();
+      await page.locator('#stay:focus').waitFor();
+      await page.keyboard.press('Shift+Tab');
+      assert.equal(await page.locator('#rooms :focus').count(), 0);
+      await page.locator('#stay').click();
+      assert.equal(await page.locator('#leave:focus').count(), 1);
+
+      await restore('{ }', 'null');
+      assert.equal(await page.locator('.room.visited').count(), 0);
+      assert.equal(await page.locator('#leave').isHidden(), true);
+      assert.match(await page.locator('#house-status').textContent(), /^Eight rooms are open\.( Time has moved the seed\.)?$/);
+    });
+
+    for (const [room, blocked, motion] of [
+      ['garden', false, 'no-preference'],
+      ['window', true, 'no-preference'],
+      ['window', true, 'reduce']
+    ]) {
+      await check(`/rooms/${room}/`, {}, async page => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await page.locator('.house-nav a[href$="#rooms"]').click();
+        await page.waitForURL(origin + '/#rooms');
+        await page.locator(`.room-${room}:focus`).waitFor();
+        assert.equal(await page.locator('#sound').textContent(), 'listen');
+        assert.equal(await page.evaluate(() => returning?.name), motion === 'reduce' ? undefined : room);
+        await page.reload();
+        assert.equal(await page.evaluate(() => returning), null);
+      }, blocked, blocked);
+    }
+
     const fragment = { r: 'conversation', f: 1, s: 0.4 };
     const store = { seen: { conversation: 1000 }, pool: [fragment, null, false, {},
       { r: 'constructor', f: 0, s: 1 }, { r: 'conversation', f: -1, s: 1 },
@@ -132,7 +191,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
       assert.equal(saved.pool.length, 3);
       assert.ok(saved.pool.every(fragment => fragment.r === 'conversation' && fragment.s === 1));
     });
-    console.log(`${checks} browser cases passed: threshold, eight entrances, malformed/blocked storage, preserved visits/seed/archive.`);
+    console.log(`${checks} browser cases passed: threshold, eight entrances, returns, malformed/blocked storage, preserved visits/seed/archive.`);
   } finally {
     if (browser) await browser.close();
     server.closeAllConnections();
