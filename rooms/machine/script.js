@@ -502,7 +502,9 @@ function frame(now) {
   const wasSlipping = slip > 0;
   slip = slipNow(now);
   if (slip > 0 && !wasSlipping) {
-    slipSlot = Math.floor(Math.random() * SLOTS);
+    // Only the next note due is certain to be struck while the mechanism
+    // catches. Any other choice can come round after the slip has passed.
+    slipSlot = (lastSlot + 1) % SLOTS;
     slipAnnounced = false;
   }
   if (slip > 0) needsDraw = true;
