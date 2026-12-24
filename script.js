@@ -638,8 +638,11 @@ class ThresholdAudio {
   fadeTo(value, duration) {
     if (!this.context || !this.master) return;
     const now = this.context.currentTime;
+    // Read the level first. Once a running ramp is cancelled, Firefox reports
+    // the level from before that ramp.
+    const level = this.master.gain.value;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setValueAtTime(Math.max(.0001, this.master.gain.value), now);
+    this.master.gain.setValueAtTime(Math.max(.0001, level), now);
     this.master.gain.exponentialRampToValueAtTime(Math.max(.0001, value), now + duration);
   }
 
@@ -647,8 +650,9 @@ class ThresholdAudio {
     if (this.preferNative || !this.context || !this.filter) return;
     const now = this.context.currentTime;
     const target = atmospheres[roomName]?.lean ?? 620;
+    const cutoff = this.filter.frequency.value;
     this.filter.frequency.cancelScheduledValues(now);
-    this.filter.frequency.setValueAtTime(this.filter.frequency.value, now);
+    this.filter.frequency.setValueAtTime(cutoff, now);
     this.filter.frequency.exponentialRampToValueAtTime(target, now + 1.8);
   }
 
