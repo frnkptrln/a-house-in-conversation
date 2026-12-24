@@ -8,7 +8,7 @@ The four notes can be moved. Take one with a pointer and drag it along its spoke
 
 ## Time's version
 
-The seed the mechanism runs on is no longer necessarily the one the house wrote. The house ages on calendar time — roughly every thirty-four days one note of the July 2026 seed moves a degree, in a fixed direction, without return, and less often once notes have reached the edge of the scale — and the room shows all three layers at once: `written` is the seed as it was first performed, `seed` is what stands today, and `state` names whose doing the difference is: the house's, time's, or yours.
+The seed the mechanism runs on is no longer necessarily the one the house wrote. The house ages on calendar time — roughly every thirty-four days one note of the July 2026 seed moves a degree, in a fixed direction, without return — and the room shows all three layers at once: `written` is the seed as it was first performed, `seed` is what stands today, and `state` names whose doing the difference is: the house's, time's, or yours.
 
 `let the house forget` therefore returns the seed to time's version, not to the origin. Forgetting undoes the visitor; nothing undoes the calendar.
 
