@@ -52,7 +52,7 @@ Path: `/rooms/machine/`
 
 ### The Archive
 
-The room that holds what the others said, and loses it. Rooms write into it by being entered; fragments surface on their own, reach for one another briefly, and come back fainter each time they are read. Holding one in view spends it faster. A fragment read past legibility is deleted for good, so the archive can empty — and says so when it does. It accumulates nothing that could harden into a profile.
+The room that holds what the others said, and loses it. Rooms write into it by leaving their trace; fragments surface on their own, reach for one another briefly, and come back fainter each time they are read. Holding one in view spends it faster. A fragment read past legibility is deleted for good, so the archive can empty — and says so when it does. It accumulates nothing that could harden into a profile.
 
 Path: `/rooms/archive/`
 
@@ -60,7 +60,7 @@ Path: `/rooms/archive/`
 
 The entrance is a small generative sound and prismatic light field rather than a conventional menu. A sparse four-note seed appears and recedes; rooms can remember, alter, or resist it. The Machine Room can genuinely alter it: the threshold's live voices sing whichever seed it finds in local storage, while the fixed renders behind it keep the original four notes. Open rooms appear as atmospheres: each room lends the threshold its own light and pulls the entrance's filter toward its own register. Every room named in [the future-house issue](https://github.com/frnkptrln/a-house-in-conversation/issues/2) is now built.
 
-Completed rooms leave a subtle trace at the threshold using local browser storage. Nothing is transmitted, measured, or optimized.
+Rooms leave a subtle trace at the threshold, using local browser storage, once they have been entered; the Afterimage leaves its trace only when its ninety-two seconds have run. Nothing is transmitted, measured, or optimized.
 
 Once every room has left a trace, the threshold offers the gesture it withheld until then: the house can be left. The apertures withdraw one after another, the seed is said once all the way through, and the visitor can stay or let the traces go — which clears this browser's memory of the house and returns the entrance to a stranger. The seed left in the Machine Room is not a trace of the visitor and remains.
 

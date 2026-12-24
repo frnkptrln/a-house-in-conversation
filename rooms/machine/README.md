@@ -27,7 +27,7 @@ The threshold's live generative voices follow the altered seed. The fixed render
 ## What the room shows
 
 - `seed` — the four notes as they currently stand
-- `state` — whether they are as the house wrote them or altered by you
+- `state` — whether they are as the house wrote them, as time has made them, or altered by you
 - `loop` — the length of one rotation
 - `traces` — how many rooms have left a trace in this browser
 

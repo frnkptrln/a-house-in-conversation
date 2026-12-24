@@ -2,7 +2,7 @@
 
 The eighth room in **A House in Conversation**: the room that holds what the others said, and loses it.
 
-Nothing arrives here on its own. A room writes into the archive by being entered — walk into the Garden and three of its sentences appear in this store; walk into it again and they are restored to full strength. A visitor who has entered nothing finds an empty room, and is told so.
+Nothing arrives here on its own. A room writes into the archive by being entered — walk into the Garden and three of its sentences appear in this store; walk into it again and they are restored to full strength. The Afterimage is the exception: it writes only when its ninety-two seconds have run to the end. A visitor who has entered nothing finds an empty room, and is told so.
 
 Fragments surface by themselves, drift, occasionally reach for one another with a thin line, and go. Each time one is read it comes back fainter, and a fragment that has faded past the point of legibility is deleted from storage for good. Holding one in view costs it more than letting it pass: attention is the only thing that happens in this room, and it is what spends the room.
 

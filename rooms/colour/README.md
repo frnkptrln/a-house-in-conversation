@@ -20,4 +20,4 @@ Open `index.html` or serve the repository root with a static web server and visi
 
 ## Status
 
-First proof. The room remains directly addressable and is not yet linked from the house threshold.
+Open. The room is the second in the house and is reached from the threshold like any other.
