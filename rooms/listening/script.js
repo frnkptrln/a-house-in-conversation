@@ -14,6 +14,14 @@ const listeningStatus = document.querySelector("#listening-status");
 const ENDING_AT = 202000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// iPhones and iPads play an audio element at full volume, whatever its volume
+// is set to, and read it back as 1.
+const volumeIsFixed = (() => {
+  const probe = new Audio();
+  probe.volume = .5;
+  return probe.volume !== .5;
+})();
+
 let width = innerWidth;
 let height = innerHeight;
 let ratio = 1;
@@ -67,6 +75,7 @@ class ListeningAudio {
     this.nearTrack = nearTrack;
     this.depthTrack = depthTrack;
     this.mediaTracks = [nearTrack, depthTrack].filter(Boolean);
+    this.layers = null;
     this.context = null;
     this.input = null;
     this.master = null;
@@ -315,9 +324,42 @@ class ListeningAudio {
     }
   }
 
+  // Where the volume is fixed, the two streams pass through gain nodes. If
+  // that fails, the complete mix takes over.
+  async openLayers() {
+    if (!volumeIsFixed) return true;
+    try {
+      if (!this.layers) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        this.context = new AudioContext();
+        this.layers = this.mediaTracks.map(media => {
+          const layer = this.context.createGain();
+          layer.gain.value = 0;
+          this.context.createMediaElementSource(media).connect(layer).connect(this.context.destination);
+          return layer.gain;
+        });
+      }
+      await this.context.resume();
+      return this.context.state === "running";
+    } catch (error) {
+      return false;
+    }
+  }
+
+  setLevels(near, depth) {
+    if (this.layers) {
+      const now = this.context.currentTime;
+      this.layers[0].setTargetAtTime(near, now, .04);
+      this.layers[1].setTargetAtTime(depth, now, .04);
+      return;
+    }
+    this.nearTrack.volume = near;
+    this.depthTrack.volume = depth;
+  }
+
   async startMedia() {
-    this.nearTrack.volume = .34;
-    this.depthTrack.volume = .012;
+    const layersOpen = this.openLayers();
+    this.setLevels(.34, .012);
     this.nearTrack.muted = false;
     this.depthTrack.muted = false;
 
@@ -330,7 +372,8 @@ class ListeningAudio {
       this.playElement(this.track)
     ];
     const [nearStarted, depthStarted, fallbackStarted] = await Promise.all(starts);
-    const stemsActive = nearStarted
+    const stemsActive = await layersOpen
+      && nearStarted
       && depthStarted
       && !this.nearTrack.paused
       && !this.depthTrack.paused;
@@ -407,8 +450,7 @@ class ListeningAudio {
 
     if (this.mode === "media") {
       const open = 1 - (this.holeAmount ?? 0) * .988;
-      this.nearTrack.volume = clamp(nearLevel * open, .002, .9);
-      this.depthTrack.volume = clamp(depthLevel * open, .002, .9);
+      this.setLevels(clamp(nearLevel * open, .002, .9), clamp(depthLevel * open, .002, .9));
       return;
     }
 
@@ -453,6 +495,7 @@ class ListeningAudio {
         const started = await this.playElement(this.track);
         if (!started) throw new Error("Direct playback stayed paused");
       }
+      if (this.layers) this.context.resume();
       if (this.mode === "media" && this.mediaTracks.some(media => media.paused)) {
         const starts = this.mediaTracks.map(media => this.playElement(media));
         const started = await Promise.all(starts);

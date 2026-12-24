@@ -337,3 +337,27 @@ soundFallback.addEventListener("click", async event => {
 
 addEventListener("resize", resize);
 resize();
+
+// While the visitor is in another room, Back keeps this one standing in a cache.
+// The picture waits there and goes on with its sound: Chromium leaves the sound
+// paused, and WebKit may load it again, from the beginning.
+let leftAt = 0;
+
+function rejoin() {
+  soundtrack.currentTime = (performance.now() - startTime) / 1000;
+  soundtrack.play().catch(() => { soundFallback.hidden = false; });
+}
+
+addEventListener("pagehide", () => {
+  leftAt = performance.now();
+  cancelAnimationFrame(animationFrame);
+});
+
+addEventListener("pageshow", event => {
+  if (!event.persisted || !running) return;
+  startTime += performance.now() - leftAt;
+  animationFrame = requestAnimationFrame(frame);
+  if (soundtrack.paused) rejoin();
+});
+
+soundtrack.addEventListener("emptied", () => { if (running) rejoin(); });

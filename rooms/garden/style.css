@@ -244,6 +244,12 @@ body[data-room-state="ending"] .house-nav [aria-current="page"] { color: rgba(25
   .house-nav { gap: .5rem; padding-inline: .65rem; }
 }
 
+@media (max-height: 520px) and (orientation: landscape) {
+  /* A phone lying on its side: the last words stay below the room names. */
+  .ending p { font-size: min(8vw, 14svh); }
+  #again { margin-top: 1rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
