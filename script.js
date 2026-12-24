@@ -959,7 +959,11 @@ addEventListener("pageshow", event => {
     else if (closing) setMuted(true);
   }
   resize();
-  if (threshold.dataset.state === "house") returnToRoom(event.persisted);
+  if (threshold.dataset.state !== "house") return;
+  // WebKit renews navigation.activation only after a cached page is shown;
+  // until then it names the crossing before this one.
+  if (event.persisted) window.setTimeout(returnToRoom, 0, true);
+  else returnToRoom(false);
 });
 
 addEventListener("resize", resize);
