@@ -16,6 +16,9 @@ let startTime = 0;
 let running = false;
 let raf = 0;
 let timers = [];
+let cueTimers = [];
+let spoken = 0;
+let hiddenAt = 0;
 let noticed = 0;
 let audio;
 let film;
@@ -270,8 +273,25 @@ function handleCue([, nextChapter, text, mode]) {
   if (mode === "finish") finish();
 }
 
+// The words still to come, each at its distance from this moment.
+function scheduleCues() {
+  const elapsed = performance.now() - startTime;
+  cueTimers.forEach(clearTimeout);
+  cueTimers = cues.slice(spoken).map(cue => window.setTimeout(() => {
+    spoken += 1;
+    handleCue(cue);
+  }, cue[0] - elapsed));
+}
+
 function animateProgress(now) {
   if (!running) return;
+  // The sound leads: if it started late or was held up, words and film follow it.
+  const place = soundtrack.currentTime * 1000;
+  const apart = now - startTime - place;
+  if (place && !soundtrack.paused && Math.abs(apart) > 300) {
+    startTime += apart;
+    scheduleCues();
+  }
   const elapsed = now - startTime;
   if (film) film.draw(now, elapsed);
   raf = requestAnimationFrame(animateProgress);
@@ -290,8 +310,9 @@ async function begin() {
   audio = new HouseAudio();
   rememberVisit("conversation");
   await audio.start();
-  cues.forEach(cue => schedule(() => handleCue(cue), cue[0]));
   startTime = performance.now();
+  spoken = 0;
+  scheduleCues();
   raf = requestAnimationFrame(animateProgress);
 }
 
@@ -323,9 +344,24 @@ field.addEventListener("keydown", event => {
   }
 });
 
+// While nobody is looking, the words and the film wait with the sound.
 document.addEventListener("visibilitychange", () => {
   if (audio && audio.element) {
-    if (document.hidden) audio.element.pause();
-    else if (running && !audio.muted) audio.element.play().catch(() => {});
+    if (document.hidden) {
+      hiddenAt = performance.now();
+      cueTimers.forEach(clearTimeout);
+      audio.element.pause();
+    } else if (running) {
+      startTime += performance.now() - hiddenAt;
+      scheduleCues();
+      if (!audio.muted) audio.element.play().catch(() => {});
+    }
   }
+});
+
+// After Back, WebKit may load the sound again, from the beginning.
+soundtrack.addEventListener("emptied", () => {
+  if (!running) return;
+  soundtrack.currentTime = (performance.now() - startTime) / 1000;
+  soundtrack.play().catch(() => { soundFallback.hidden = false; });
 });
