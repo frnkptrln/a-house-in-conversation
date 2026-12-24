@@ -100,6 +100,41 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
       assert.ok(Number.isFinite(saved.machine));
       assert.equal(await page.evaluate(() => localStorage.getItem('house-seed')), seed);
     });
+    // Drive the room's own frame loop through twelve catches. In each, one note
+    // is struck without sounding, and it is the note the room names.
+    await check('/rooms/machine/', {}, async page => {
+      await page.locator('#enter').click();
+      await page.locator('#room[data-state="running"]').waitFor();
+      const catches = await page.evaluate(() => {
+        cancelAnimationFrame(animationFrame);
+        const request = window.requestAnimationFrame;
+        window.requestAnimationFrame = () => 0;
+        let sounded = false;
+        audio = { strike() { sounded = true; }, tick() {} };
+        const strike = fire;
+        const catches = [];
+        let current = null;
+        fire = index => {
+          sounded = false;
+          strike(index);
+          if (current && !sounded) current.silent.push(index + 1);
+        };
+        for (let since = 0; since < SLIP_EVERY * 13; since += 1000 / 60) {
+          if (slipNow(startedAt + since) > 0) {
+            if (!current) catches.push(current = { silent: [] });
+          } else current = null;
+          frame(startedAt + since);
+          if (slip > .5) current.named = Number(status.textContent.match(/Note (\d)/)?.[1]);
+        }
+        window.requestAnimationFrame = request;
+        return catches;
+      });
+      assert.equal(catches.length, 12);
+      for (const { silent, named } of catches) assert.deepEqual(silent, [named]);
+      for (let index = 1; index < catches.length; index++) {
+        assert.notEqual(catches[index].named, catches[index - 1].named);
+      }
+    });
     for (const raw of ['null', '[]']) {
       await check('/rooms/machine/', { 'house-room-visits': raw }, async page => {
         await page.locator('#enter').click();
