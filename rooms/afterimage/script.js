@@ -367,8 +367,10 @@ sound.addEventListener("click", () => {
   if (!audio || !audible) return;
   muted = !muted;
   const now = audio.currentTime;
+  // Read before cancelling: Firefox forgets how far a running ramp had come.
+  const level = audible.gain.value;
   audible.gain.cancelScheduledValues(now);
-  audible.gain.setValueAtTime(Math.max(.0001, audible.gain.value), now);
+  audible.gain.setValueAtTime(Math.max(.0001, level), now);
   audible.gain.exponentialRampToValueAtTime(muted ? .0001 : 1, now + .7);
   sound.textContent = muted ? "sound" : "silence";
   sound.setAttribute("aria-pressed", String(muted));

@@ -197,8 +197,10 @@ class WindowAir {
   fadeTo(value, duration) {
     if (!this.context || !this.master) return;
     const now = this.context.currentTime;
+    // Read before cancelling: Firefox forgets how far a running ramp had come.
+    const level = this.master.gain.value;
     this.master.gain.cancelScheduledValues(now);
-    this.master.gain.setValueAtTime(Math.max(.0001, this.master.gain.value), now);
+    this.master.gain.setValueAtTime(Math.max(.0001, level), now);
     this.master.gain.exponentialRampToValueAtTime(Math.max(.0001, value), now + duration);
   }
 
