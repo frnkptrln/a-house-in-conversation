@@ -139,8 +139,11 @@ h1 {
   pointer-events: none;
 }
 
+/* Visible at once, only its light comes slowly: the focus the script sets on
+   entering would otherwise find nothing, and the arrow keys with it. */
 [data-state="running"] .mechanism {
   visibility: visible;
+  transition-property: opacity;
   opacity: 1;
   pointer-events: auto;
 }
