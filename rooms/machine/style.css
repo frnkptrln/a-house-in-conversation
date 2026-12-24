@@ -279,6 +279,16 @@ h1 {
   }
 }
 
+@media (max-height: 520px) and (orientation: landscape) {
+  /* A phone lying on its side: beside the lattice, not across its lowest note. */
+  .instruction {
+    left: max(1.5rem, env(safe-area-inset-left));
+    bottom: max(1.3rem, env(safe-area-inset-bottom));
+    transform: none;
+    text-align: left;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * ,
   *::before,
